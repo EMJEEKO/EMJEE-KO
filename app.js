@@ -38,11 +38,11 @@ notes+='<g style="animation-delay:-'+i*1.33+'s"><g style="animation:none"><use h
 score.innerHTML='<svg viewBox="0 0 1440 900" preserveAspectRatio="none"><defs><linearGradient id="ink"><stop stop-color="#ffbe62" stop-opacity=".48"/><stop offset=".5" stop-color="#ff865a" stop-opacity=".3"/><stop offset="1" stop-color="#ffeaff" stop-opacity=".7"/></linearGradient><path id="n0" d="M0 0v-29l23-5v30a8 5 -20 1 1 -3-4v-18l-17 4v23a8 5 -20 1 1 -3-1"/><path id="n1" d="M0 0v-32c4 11 19 11 9 25 3-9-1-10-6-13V1a8 5 -20 1 1-3-1"/></defs>'+paths+notes+'</svg>';
 const pages=[...document.querySelectorAll('main section')],links=[...nav.querySelectorAll('a')];
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-const colors=['#ff754e','#ffc564','#f87a9e','#88d6ff','#cf99ff','#ffab66','#a8dcbe','#fe9274','#ffcd84'];
+const colors=['#ff8159','#edac72','#ff9569','#e8ba81','#f0aa7e','#ff8159','#d4c3a5','#eea778','#ff9569'];
 document.body.append($('playerArea'));
 const header=document.querySelector('.header'),cut=document.querySelector('.record-cut'),sound=$('sound');
-let index=-1,ctx,master,noise,k=0,on=true,lastScratch=-1000,pending=null,raf=0,lastY=scrollY,lastTime=performance.now(),scrollSpeed=0;
-try{on=localStorage.getItem('ek-chime')!=='off'}catch{}
+let index=-1,ctx,master,noise,k=0,on=false,lastScratch=-1000,pending=null,raf=0,lastY=scrollY,lastTime=performance.now(),scrollSpeed=0;
+try{on=localStorage.getItem('ek-chime')==='on'}catch{}
 function label(){
  const enabled=on&&ctx&&ctx.state==='running';
  sound.textContent=on?(enabled?'♫ On':'♫ Enable'):'♫ Off';
@@ -107,6 +107,56 @@ function scratch(speed=0,dir=1){
  groove.connect(grooveGain).connect(master);groove.start(t);groove.stop(t+d+.008);
  }catch{}
 }
+// V4 vinyl controls. Rotation is visual only; audio playback is still user-controlled.
+const record=$('heroVinyl'),spinButton=$('recordSpin'),scratchButton=$('recordScratch');
+let spinning=!reduced.matches,drag=null,releaseTimer;
+function syncRecord(){
+ const playing=spinning&&!reduced.matches;
+ record.classList.toggle('is-paused',!playing);
+ spinButton.disabled=reduced.matches;
+ spinButton.textContent=reduced.matches?'Reduced motion':playing?'Pause rotation':'Resume rotation';
+ spinButton.setAttribute('aria-pressed',String(playing));
+}
+function recordMotionChanged(){spinning=!reduced.matches;drag=null;resetScratch();syncRecord();}
+if(reduced.addEventListener)reduced.addEventListener('change',recordMotionChanged);
+else if(reduced.addListener)reduced.addListener(recordMotionChanged);
+syncRecord();
+spinButton.addEventListener('click',()=>{spinning=!spinning;syncRecord()});
+function resetScratch(){
+ clearTimeout(releaseTimer);
+ record.classList.remove('is-scratching');
+ record.style.removeProperty('--scratch-angle');
+}
+scratchButton.addEventListener('click',()=>{
+ scratch(2.5,1);
+ if(reduced.matches)return;
+ resetScratch();
+ record.classList.add('is-scratching');
+ record.style.setProperty('--scratch-angle','24deg');
+ releaseTimer=setTimeout(resetScratch,230);
+});
+record.addEventListener('pointerdown',e=>{
+ if(e.button!==0||reduced.matches||drag)return;
+ resetScratch();
+ drag={id:e.pointerId,start:e.clientX,last:e.clientX,moved:false};
+ try{record.setPointerCapture(e.pointerId)}catch{drag=null;return;}
+ record.classList.add('is-scratching');
+});
+record.addEventListener('pointermove',e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ const delta=e.clientX-drag.start,step=e.clientX-drag.last;
+ if(Math.abs(delta)>4)drag.moved=true;
+ if(drag.moved){
+  record.style.setProperty('--scratch-angle',Math.max(-65,Math.min(65,delta*.48))+'deg');
+  if(Math.abs(step)>2)scratch(Math.abs(step)/8,step>0?1:-1);
+ }
+ drag.last=e.clientX;
+});
+function endDrag(e){
+ if(!drag||drag.id!==e.pointerId)return;
+ drag=null;resetScratch();
+}
+for(const type of ['pointerup','pointercancel','lostpointercapture'])record.addEventListener(type,endDrag);
 function visualCut(dir,speed){
  if(reduced.matches)return;
  cut.style.setProperty('--cut-time',speed>2?'340ms':'520ms');
@@ -185,7 +235,7 @@ document.addEventListener('click',e=>{
 // Longer chapters retain native scrolling so every card and form remains reachable.
 let gesture=0,gestureTime=0,lockUntil=0;
 addEventListener('wheel',e=>{
- if(e.ctrlKey||e.shiftKey||e.target.closest('textarea,input,select,dialog,.year-roller,iframe')||$('modal').open||nav.classList.contains('open'))return;
+ if(reduced.matches||e.ctrlKey||e.shiftKey||e.target.closest('textarea,input,select,dialog,.year-roller,iframe')||$('modal').open||nav.classList.contains('open'))return;
  if(Math.abs(e.deltaX)>Math.abs(e.deltaY)||!e.deltaY)return;
  const now=performance.now(),delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1),dir=Math.sign(delta);
  if(now<lockUntil){if(e.cancelable)e.preventDefault();return;}
@@ -203,7 +253,7 @@ addEventListener('wheel',e=>{
 let touch;
 addEventListener('touchstart',e=>{touch=e.touches[0];pending=null},{passive:true});
 addEventListener('touchend',e=>{
- if(!touch||e.target.closest('form,.year-roller,dialog,nav'))return;
+ if(reduced.matches||!touch||e.target.closest('form,.year-roller,dialog,nav,.turntable,.record-controls')){touch=null;return;}
  const dx=touch.clientX-e.changedTouches[0].clientX,dy=touch.clientY-e.changedTouches[0].clientY;
  if(Math.abs(dx)>75&&Math.abs(dx)>Math.abs(dy)*2&&pages[index+Math.sign(dx)])go(index+Math.sign(dx),{speed:Math.abs(dx)/100});
  touch=null;
@@ -215,8 +265,8 @@ addEventListener('keydown',e=>{
 });
 document.addEventListener('click',e=>{
  if(!e.isTrusted||!e.target.closest('a,button,summary'))return;
- if(!e.target.closest('a[href^="#"]:not(#lead)')&&!e.target.closest('#sound'))tone();
- if(reduced.matches)return;
+ if(!e.target.closest('a[href^="#"]:not(#lead)')&&!e.target.closest('#sound,#recordScratch,#recordSpin'))tone();
+ if(reduced.matches||!e.target.animate)return;
  const box=e.target.getBoundingClientRect();
  for(let j=0;j<10;j++){
  const n=el('span','', ['♪','✦','♫','✧'][j%4]),a=j*Math.PI/5,d=42+j*6;
