@@ -23,9 +23,12 @@ workflow are unchanged. No unconfirmed artist credits or new music have been add
   browser grants audio playback after a trusted gesture. No website sound toggle.
   Browser/tab-level mute remains available. Embedded music is still started
   through the original artist player; no automatic full-track playback is added.
-- Native free scroll for wheel, trackpad and touch. Navigation clicks use smooth
-  anchor scrolling. No wheel interception or forced scroll snapping.
-- Scroll position controls reversible section movement and fading. Desktop chapters alternate sides around a compact gigs interlude. Reduced motion disables these effects and rotation.
+- Native wheel and touch scrolling. No additional inertia or snapping.
+- Each chapter scrolls until its bottom reaches the viewport edge, then stays
+  behind the next one. The outgoing panel darkens and tilts slightly.
+  Anchor links target stationary tracks. Reduced motion and keyboard focus
+  disable the overlap. Check long chapters, reverse scrolling and form focus.
+- Run node tests/scroll.cjs for panel geometry checks.
 
 ## Local validation
 

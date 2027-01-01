@@ -137,29 +137,47 @@ function endDrag(e){
  drag=null;resetScratch();
 }
 for(const type of ['pointerup','pointercancel','lostpointercapture'])record.addEventListener(type,endDrag);
-// Scroll-linked motion. Measure stationary sections, animate only their children.
-const scenes=pages.slice(1);
-function paintScenes(){
+// The outer tracks stay in normal flow, even while the inner panels stick.
+const tracks=pages.map((page,i)=>{
+ const track=document.createElement('div'),panel=document.createElement('div');
+ track.className='chapter-track';
+ panel.className='chapter-panel';
+ const ticker=i===0?document.querySelector('main .ticker'):null;
+ page.before(track);
+ track.append(panel);
+ panel.append(page);
+ if(ticker)panel.append(ticker);
+ return track;
+});
+function pinOffset(height,viewport){
+ return Math.min(0,viewport-height);
+}
+function layerDepth(nextTop,viewport){
+ return Math.max(0,Math.min(1,1-nextTop/Math.max(1,viewport)));
+}
+function sizePanels(){
+ const heights=tracks.map(track=>track.firstChild.offsetHeight);
  const h=innerHeight;
- const frames=scenes.map(section=>{
-  if(reduced.matches||section.contains(document.activeElement))return 0;
-  const {top,bottom}=section.getBoundingClientRect();
-  const entering=Math.max(0,(top-h*.55)/(h*.45));
-  const leaving=Math.max(0,(h*.28-bottom)/(h*.28));
-  const x=Math.min(1,Math.max(entering,leaving));
-  return x*x*(3-2*x);
- });
- scenes.forEach((section,i)=>{
-  const value=frames[i].toFixed(3);
-  if(section.style.getPropertyValue('--distance')!==value)
-   section.style.setProperty('--distance',value);
+ tracks.forEach((track,i)=>track.style.setProperty('--pin',pinOffset(heights[i],h)+'px'));
+ schedule();
+}
+function shadePanels(){
+ if(reduced.matches)return;
+ const h=innerHeight;
+ const depths=tracks.slice(1).map(track=>layerDepth(track.getBoundingClientRect().top,h));
+ depths.forEach((depth,i)=>{
+  const value=depth.toFixed(3);
+  if(tracks[i].style.getPropertyValue('--depth')!==value)
+   tracks[i].style.setProperty('--depth',value);
  });
 }
+addEventListener('wheel',clearPending,{passive:true});
+addEventListener('resize',sizePanels,{passive:true});
 for(const event of ['focusin','focusout','load','pageshow'])addEventListener(event,schedule);
 if(reduced.addEventListener)reduced.addEventListener('change',schedule);
 if(window.ResizeObserver){
- const sizes=new ResizeObserver(schedule);
- scenes.forEach(section=>sizes.observe(section));
+ const sizes=new ResizeObserver(sizePanels);
+ tracks.forEach(track=>sizes.observe(track.firstChild));
 }
 function centerActive(link){
  if(nav.scrollWidth<=nav.clientWidth+1)return;
@@ -188,15 +206,15 @@ function sizeHeader(){
  headerSpace=header.offsetHeight+top+12;
  root.style.setProperty('--header-height',headerSpace+'px');
 }
-function topOf(i){return Math.max(0,Math.min(root.scrollHeight-innerHeight,pages[i].getBoundingClientRect().top+scrollY-headerSpace))}
+function topOf(i){return Math.max(0,Math.min(root.scrollHeight-innerHeight,tracks[i].getBoundingClientRect().top+scrollY-(i?0:headerSpace)))}
 function activeAt(){
  const marker=headerSpace+(innerHeight-headerSpace)*.32;
  let candidate=0;
- for(let i=0;i<pages.length;i++)if(pages[i].getBoundingClientRect().top<=marker)candidate=i;
+ for(let i=0;i<pages.length;i++)if(tracks[i].getBoundingClientRect().top<=marker)candidate=i;
  return candidate;
 }
 function progress(){
- paintScenes();
+ shadePanels();
  root.style.setProperty('--progress',Math.min(1,Math.max(0,scrollY/Math.max(1,root.scrollHeight-innerHeight))));
 }
 function update(){
@@ -222,14 +240,13 @@ function go(i,{push=false,fx=true,speed=0}={}){
  setTimeout(schedule,1850);
 }
 function hashIndex(){const i=pages.findIndex(p=>'#'+p.id===location.hash);return i<0?0:i}
-sizeHeader();pages.forEach(p=>p.hidden=false);
+sizeHeader();pages.forEach(p=>p.hidden=false);sizePanels();
 const initial=hashIndex();chapter(initial,{write:false,fx:false});
 if(initial!==0){scrollTo({top:topOf(initial),behavior:'instant'});pending={i:initial,until:performance.now()+1100};setTimeout(schedule,1150);}
 progress();
 addEventListener('scroll',schedule,{passive:true});
 // Manual scrolling cancels a pending menu scroll without consuming the gesture.
 function clearPending(){if(pending){pending=null;schedule()}}
-addEventListener('wheel',clearPending,{passive:true});
 addEventListener('touchstart',clearPending,{passive:true});
 addEventListener('pointerdown',e=>{if(!e.target.closest('a,button,nav,dialog'))clearPending()},{passive:true});
 addEventListener('resize',()=>{sizeHeader();if(index>=0)centerActive(links[index]);schedule()},{passive:true});
@@ -244,7 +261,7 @@ document.addEventListener('click',e=>{
  if(i<0)return;
  e.preventDefault();go(i,{push:true});
 });
-// Native wheel, trackpad and touch scrolling: no forced chapter jumps.
+// Keyboard navigation stays independent of wheel momentum.
 addEventListener('keydown',e=>{
  if(e.target.closest('a,input,textarea,button,dialog,iframe,select,[contenteditable]')||e.altKey||e.metaKey||e.ctrlKey)return;
  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(index+(e.key==='ArrowRight'?1:-1),{push:true})}

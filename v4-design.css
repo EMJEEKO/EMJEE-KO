@@ -260,7 +260,6 @@ html { scroll-behavior: smooth; scroll-snap-type: none; scroll-padding-top: var(
 /* Editorial chapters. The empty gigs listing acts as an interlude. */
 main .section {
   --side: -1;
-  --distance: 0;
   min-height: auto;
   padding-block: clamp(56px,8vw,124px);
   background: transparent;
@@ -288,19 +287,58 @@ main section#film, main #archive, main #production { --side:1 }
   main #gigs:has(.empty) .section-head {margin:0}
   main #composed .composition-item {grid-template-columns: 32% minmax(0,1fr)}
 }
-@media(prefers-reduced-motion:no-preference){
-  main .section:not(:focus-within) > * {
-    translate:calc(var(--side) * var(--distance) * 3vw) calc(var(--distance) * 28px);
-    opacity:calc(1 - var(--distance) * .48);
-    scale:calc(1 - var(--distance) * .035);
-  }
-  main .section:not(:focus-within) > .section-head {
-    translate:calc(var(--side) * var(--distance) * 3.5vw) calc(var(--distance) * 12px);
-    scale:1;
-  }
+
+/* Continuous edge-to-edge panels. Long chapters grow with their content. */
+main .section {
+  max-width:none;
+  min-height:calc(100svh - var(--header-height,84px));
+  padding-inline:max(var(--gutter),calc((100% - 1440px)/2));
+  align-content:center;
+  border:0;
+  background:linear-gradient(120deg,#10100e,#201712);
 }
+main .chapter-track:nth-child(odd) .section{background:linear-gradient(240deg,#0c0c0d,#191612)}
+main #film {background:linear-gradient(90deg,#0b0909ed,#100b0ad9),url('adi-poduren.webp') center/cover}
+main #production > a.button {display:flex;width:fit-content}
 @media(max-width:960px){
   main .section {padding-block:52px}
   main :is(#film,#archive,#production) .section-head {text-align:right;justify-items:end}
 }
-@media(min-width:961px){main #production > a.button{display:flex;width:fit-content}}
+
+/* Warm side light, reversed on alternate chapters. */
+#main {isolation:isolate}
+.chapter-track {position:relative;isolation:isolate;pointer-events:none;--depth:0;--lamp:87%}
+.chapter-track:nth-child(even){--lamp:13%}
+.chapter-panel {
+  position:relative;pointer-events:auto;isolation:isolate;
+  background:#100e0d; min-height:100dvh;
+  box-shadow:0 -16px 48px #0008;
+}
+.chapter-panel::before,.chapter-panel::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+}
+.chapter-panel::before{
+  background:radial-gradient(ellipse 55% 76% at var(--lamp) 10%,#fa90361f,transparent 90%);
+  z-index:1;border-top:1px solid #ffc28b30;
+}
+.chapter-panel::after{background:#080504;opacity:0;z-index:2}
+main .chapter-panel .section {
+  min-height:100dvh;
+  padding-top:max(var(--header-height,90px),9vw);
+}
+main .chapter-panel #gigs:has(.empty){padding-top:max(var(--header-height,90px),9vw)}
+@media(prefers-reduced-motion:no-preference){
+  /* A one-screen runway bounds each sticky layer without adding scroll length. */
+  #main:not(:has(:focus-visible)) .chapter-track:has(+ .chapter-track){
+    margin-bottom:-100dvh;
+  }
+  #main:not(:has(:focus-visible)) .chapter-track:has(+ .chapter-track)::after{
+    content:"";display:block;height:100dvh;
+  }
+  #main:not(:has(:focus-visible)) .chapter-track:has(+ .chapter-track) .chapter-panel{
+    position:sticky;top:var(--pin,0px);
+    transform-origin:50% 100%;
+    transform:perspective(1800px) rotateX(calc(2deg * var(--depth))) scale(calc(1 - .026 * var(--depth)));
+  }
+  #main:not(:has(:focus-visible)) .chapter-panel::after{opacity:calc(.54 * var(--depth))}
+}

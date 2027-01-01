@@ -72,9 +72,9 @@ css = (ROOT / "v4-design.css").read_text()
 checks["Audio unlocks on trusted gestures, no preference gate"] = (
     "if(e.isTrusted)unlock()" in js and "ek-chime" not in js and "if(!on" not in js
 )
-checks["Wheel stays passive; no forced chapter gesture"] = (
+checks["Native wheel and stable navigation targets"] = (
     "addEventListener('wheel',clearPending,{passive:true})" in js
-    and "lockUntil" not in js and "gestureTime" not in js
+    and "wheelGlide" not in js and "tracks[i].getBoundingClientRect()" in js
 )
 checks["Animation frame scroll updates"] = "requestAnimationFrame(update)" in js
 checks["Floating nav and mobile overflow rail"] = (
@@ -85,9 +85,9 @@ checks["Vinyl rotation stays active while scratching"] = (
     ".turntable .vinyl.is-scratching { animation-play-state: running; }" in css
     and "animation-play-state: paused" not in css
 )
-checks["Glide reveal and reduced motion handling"] = (
-    "paintScenes();" in js and "--distance" in css and "section#film" in css
-    and "scroll-snap-type: none" in css
+checks["Continuous panels without forced stops or rotation"] = (
+    "scroll-snap-type: none" in css and "if(reduced.matches)return;" in js
+    and all(token not in js+css for token in ("spinLabels","record-pack","groove-passage","drawPassage"))
 )
 failed = [name for name, passed in checks.items() if not passed]
 for name, passed in checks.items():
