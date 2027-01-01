@@ -14,8 +14,18 @@ Apply it only on the development branch; it is not a release or a deployment.
 
 Existing Spotify/YouTube links, content.js, community.js, backend.sql and hosting
 workflow are unchanged. No unconfirmed artist credits or new music have been added.
-On fresh visits site sound effects are off; saved opt-in preferences are retained.
-The record pause and scratch controls do not control the embedded music player.
+## Glide revision
+
+- Floating glass navigation capsule with all nine chapter names. On small screens,
+  swipe horizontally through the menu; no hamburger or overflow menu.
+- Continuous vinyl spin with visual scratch offsets, no pause button.
+- Existing musical and scratch interaction effects are always enabled when the
+  browser grants audio playback after a trusted gesture. No website sound toggle.
+  Browser/tab-level mute remains available. Embedded music is still started
+  through the original artist player; no automatic full-track playback is added.
+- Native free scroll for wheel, trackpad and touch. Navigation clicks use smooth
+  anchor scrolling. No wheel interception or forced scroll snapping.
+- Scroll position controls reversible section movement and fading. Desktop chapters alternate sides around a compact gigs interlude. Reduced motion disables these effects and rotation.
 
 ## Local validation
 
@@ -31,14 +41,15 @@ not against production personal data.
 ### Manual acceptance checklist
 
 - Home: Tamil text fits and remains legible; turntable, arm and visible controls fit.
-- Rotate: pause/resume; Scratch button works via keyboard, audio off by default.
+- Verify vinyl continuously rotates; no pause button; Scratch works via keyboard.
 - Drag vinyl horizontally with mouse/touch; vertical touch scroll still works.
-- Enable/mute effects, then reload and verify preference persistence.
-- Navigate all nine chapters with links, keyboard arrows and browser Back.
+- Click or tap; verify existing sound effects unlock automatically. No sound toggle.
+- Navigate all nine chapters with direct floating menu links, keyboard arrows and browser Back; swipe the mobile menu.
+- Scroll freely with wheel/trackpad/touch, including fast movement and interrupted navigation.
 - On 320, 390, 768, 1024, 1440px: no clipping, horizontal scroll or trapped navigation.
 - Check Composed year roller, Artifice filters, archive search, player and video dialog.
 - Tab across header, buttons, dialog and forms; verify visible focus and Escape.
-- Enable system reduced motion; no spinning or chapter-cut effects.
+- Enable system reduced motion; no spinning or reveal animation.
 - On an authorized HTTPS staging site, verify forum and newsletter behavior with test
   submissions, including moderation and Turnstile. Do not publish to production yet.
 

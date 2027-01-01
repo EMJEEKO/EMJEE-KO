@@ -48,8 +48,8 @@ checks = {
         {"content.js", "app.js", "community.js", "style.css", "v4-design.css"} <= set(site.files),
     "V4 stylesheet follows original": site.files.index("v4-design.css") > site.files.index("style.css"),
     "All linked local styles and scripts exist": all((ROOT / f).is_file() for f in site.files),
-    "Record and audio controls exist": {"heroVinyl", "recordSpin", "recordScratch", "sound"} <= set(site.ids),
-    "Sound is initially opt-in": site.attrs["sound"].get("aria-pressed") == "false",
+    "Record and scratch interaction retained": {"heroVinyl", "recordScratch"} <= set(site.ids),
+    "Pause, sound toggle and hamburger removed": not {"recordSpin", "sound", "menuToggle"} & set(site.ids),
     "Forum and newsletter DOM hooks retained": {
         "commentForm", "subscribeForm", "privacyButton", "forumMode",
         "comments", "refreshComments", "subscribeStatus", "commentStatus"
@@ -67,6 +67,28 @@ for css in ("style.css", "v4-design.css"):
              if not u.strip("'\"").startswith(("data:", "https:", "http:"))]
     checks[f"{css} local URL references exist"] = all((ROOT / f).is_file() for f in local)
 checks["Reduced-motion stylesheet rule present"] = "prefers-reduced-motion:reduce" in (ROOT / "v4-design.css").read_text()
+js = (ROOT / "app.js").read_text()
+css = (ROOT / "v4-design.css").read_text()
+checks["Audio unlocks on trusted gestures, no preference gate"] = (
+    "if(e.isTrusted)unlock()" in js and "ek-chime" not in js and "if(!on" not in js
+)
+checks["Wheel stays passive; no forced chapter gesture"] = (
+    "addEventListener('wheel',clearPending,{passive:true})" in js
+    and "lockUntil" not in js and "gestureTime" not in js
+)
+checks["Animation frame scroll updates"] = "requestAnimationFrame(update)" in js
+checks["Floating nav and mobile overflow rail"] = (
+    "position: sticky; top: 12px" in css and "overflow-x: auto" in css
+    and "#nav a.active" in css
+)
+checks["Vinyl rotation stays active while scratching"] = (
+    ".turntable .vinyl.is-scratching { animation-play-state: running; }" in css
+    and "animation-play-state: paused" not in css
+)
+checks["Glide reveal and reduced motion handling"] = (
+    "paintScenes();" in js and "--distance" in css and "section#film" in css
+    and "scroll-snap-type: none" in css
+)
 failed = [name for name, passed in checks.items() if not passed]
 for name, passed in checks.items():
     print(f"{'PASS' if passed else 'FAIL'} {name}")

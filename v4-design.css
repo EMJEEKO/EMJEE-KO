@@ -68,7 +68,7 @@ nav a.active { color: var(--ink); text-decoration: underline 2px var(--accent); 
   background: repeating-radial-gradient(circle, transparent 0 1px,#08070699 1.4px 2.4px,#fff1 3px 3.5px),
               conic-gradient(from -42deg,#070707,#39352f 9%,#b8afa0 15%,#191714 22%,#060605 32%,#141311 48%,#746350 63%,#332922 69%,#060605 77%,#191715 91%,#070707);
 }
-.turntable .vinyl.is-scratching { animation-play-state: paused; cursor: grabbing; }
+.turntable .vinyl.is-scratching { cursor: grabbing; }
 .vinyl-label { background: #ff8159; box-shadow: 0 0 0 12px #090807,0 0 0 13px #ffffff38; }
 .orbit { top: auto; width: 91%; border-color: #f8d4a027; margin-top: -44px; }
 .orbit-two { width: 100%; border-color: #f8d4a014; }
@@ -190,5 +190,117 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible 
   .hero-text,.hero.is-current .arm-swing { animation:none!important; }
 }
 
-/* Do not spend animation resources on the record while another chapter is active. */
-.hero:not(.is-current) .vinyl { animation-play-state: paused; }
+
+/* V4 Glide — floating chapter navigation and natural scrolling. */
+body { overflow-x: clip; }
+html { scroll-behavior: smooth; scroll-snap-type: none; scroll-padding-top: var(--header-height, 84px); }
+.hero,.section { scroll-snap-align: none; scroll-snap-stop: normal; }
+.header {
+  position: sticky; top: 12px; z-index: 20;
+  width: calc(100% - 32px); max-width: 1320px; min-height: 60px;
+  margin: 12px auto 0; padding: 8px 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  border: 1px solid #fce4c52b; border-radius: 999px;
+  background: rgba(24, 22, 18, .88);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  backdrop-filter: blur(20px) saturate(1.2);
+  box-shadow: 0 14px 38px #0007, inset 0 1px 0 #ffffff12;
+}
+.header .logo { flex: none; margin: 0; font-size: 29px; padding: 5px 0; }
+#nav {
+  display: flex; position: static; align-items: center; flex: 1 1 0; min-width: 0;
+  gap: 3px; padding: 4px; max-height: none; margin: 0;
+  overflow-x: auto; overflow-y: hidden; flex-wrap: nowrap; justify-content: safe center;
+  border: 0; background: transparent; overscroll-behavior-x: contain;
+  scrollbar-width: thin; scrollbar-color: #b58e6c transparent;
+  -webkit-overflow-scrolling: touch;
+}
+#nav a {
+  flex: 0 0 auto; white-space: nowrap; min-height: 44px;
+  display: inline-flex; align-items: center; margin: 0; padding: 8px 12px;
+  color: var(--muted); border-radius: 999px; text-decoration: none;
+  font-size: clamp(11px,1vw,13px); transition: color .22s, background-color .22s;
+}
+#nav a:hover { color: var(--ink); background: #ffffff0c; }
+#nav a.active { color: #15120e; background: var(--accent); text-decoration: none; }
+#nav a:focus-visible { outline-offset: -3px; }
+.track { position: absolute; bottom: 0; left: 22px; right: 22px; height: 2px; overflow: hidden; border-radius: 2px; }
+.track i { transition: none; }
+.turntable .vinyl { animation: vinyl-spin 12s linear infinite; animation-play-state: running; }
+.turntable .vinyl.is-scratching { animation-play-state: running; }
+.record-controls { gap: 12px; }
+.record-hint { color: var(--muted); }
+.score { transition: transform .8s ease-out; }
+@keyframes groove-glide {
+  from { opacity: .76; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .groove-reveal { animation: groove-glide .52s cubic-bezier(.16,.8,.28,1); }
+}
+@media(max-width:1100px) {
+  .header { gap: 9px; width: calc(100% - 24px); padding-inline: 12px; }
+  #nav { justify-content: flex-start; }
+  #nav a { font-size: 12px; padding-inline: 11px; }
+}
+@media(max-width:600px) {
+  .header { top: 8px; width: calc(100% - 16px); margin-top: 8px; min-height: 58px; padding: 5px 8px; gap: 5px; }
+  .header .logo { font-size: 23px; padding-left: 4px; }
+  #nav { padding: 3px; }
+  #nav a { font-size: 12px; padding-inline: 11px; }
+  .track { left: 15px; right: 15px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  html { scroll-behavior: auto; }
+  *,*::before,*::after { scroll-behavior: auto!important; }
+  .turntable .vinyl,.turntable .vinyl.is-scratching { animation: none!important; }
+  .groove-reveal { animation: none!important; }
+}
+
+/* Editorial chapters. The empty gigs listing acts as an interlude. */
+main .section {
+  --side: -1;
+  --distance: 0;
+  min-height: auto;
+  padding-block: clamp(56px,8vw,124px);
+  background: transparent;
+}
+main .section-head {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  margin-bottom: clamp(22px,3vw,42px);
+}
+main .section-head > p { margin:0; max-width: 45ch; text-wrap:pretty }
+main .section-head .eyebrow {margin-bottom:12px}
+main section#film, main #archive, main #production { --side:1 }
+@media(min-width: 961px){
+  main .section:not(#forum):not(#gigs) > * {width:82%}
+  main :is(#film,#archive,#production) > * {margin-left:auto}
+  main :is(#film,#archive,#production) .section-head {justify-items:end;text-align:right}
+  main #film .video-feature {grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+  main #film .video-poster {grid-column:2;grid-row:1}
+  main #film .video-copy {grid-column:1;grid-row:1;text-align:right}
+  main #film .empty,main #production .empty {flex-direction:row-reverse;text-align:right}
+  main #film .subhead {flex-direction:row-reverse}
+  main #archive .work-card:only-child {margin-left:auto;width:100%}
+  main #gigs:has(.empty) {display:grid;grid-template-columns: 1fr 1.2fr;align-items:center;gap:5vw;padding-block:5vw}
+  main #gigs:has(.empty) .section-head {margin:0}
+  main #composed .composition-item {grid-template-columns: 32% minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:no-preference){
+  main .section:not(:focus-within) > * {
+    translate:calc(var(--side) * var(--distance) * 3vw) calc(var(--distance) * 28px);
+    opacity:calc(1 - var(--distance) * .48);
+    scale:calc(1 - var(--distance) * .035);
+  }
+  main .section:not(:focus-within) > .section-head {
+    translate:calc(var(--side) * var(--distance) * 3.5vw) calc(var(--distance) * 12px);
+    scale:1;
+  }
+}
+@media(max-width:960px){
+  main .section {padding-block:52px}
+  main :is(#film,#archive,#production) .section-head {text-align:right;justify-items:end}
+}
+@media(min-width:961px){main #production > a.button{display:flex;width:fit-content}}

@@ -24,7 +24,7 @@ let archiveType='All';function renderArchive(){const q=$('archiveSearch').value.
 function openPlayer(r){$('playerArea').hidden=false;$('playerTitle').textContent=r.title;const frame=el('iframe');frame.title=`Spotify player — ${r.title}`;frame.src=safeUrl(r.spotifyEmbed);frame.height='152';frame.allow='autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';frame.loading='lazy';$('playerFrame').replaceChildren(frame)}$('closePlayer').onclick=()=>{$('playerFrame').replaceChildren();$('playerArea').hidden=true};
 function showModal(title,body){$('modalTitle').textContent=title;$('modalBody').replaceChildren(body);$('modal').showModal()}
 $('videoPlay').onclick=()=>{const frame=el('iframe');frame.src='https://www.youtube-nocookie.com/embed/Lw5JV8tpBaE?autoplay=1';frame.title='Adi Poduren — official music video';frame.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';frame.allowFullscreen=true;showModal('Adi Poduren — official video',frame)};$('closeModal').onclick=()=>$('modal').close();$('modal').addEventListener('close',()=>$('modalBody').replaceChildren());
-const menu=$('menuToggle'),nav=$('nav');menu.onclick=()=>{const open=nav.classList.toggle('open');menu.setAttribute('aria-expanded',String(open))};nav.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{nav.classList.remove('open');menu.setAttribute('aria-expanded','false')}));
+const nav=$('nav');
 function status(id,message,error=false){const n=$(id);n.textContent=message;n.classList.toggle('error',error)}
 function displayComments(items){const wall=$('comments');wall.replaceChildren();if(!items.length){wall.append(el('p','muted','No messages yet. Start the conversation'));return}items.forEach(item=>{const c=el('article','comment');c.append(el('strong','',item.display_name),el('time','',new Date(item.created_at).toLocaleDateString()),el('p','',item.message));wall.append(c)})}
 // A five-line staff in two waves, with custom vector notes.
@@ -40,32 +40,21 @@ const pages=[...document.querySelectorAll('main section')],links=[...nav.querySe
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const colors=['#ff8159','#edac72','#ff9569','#e8ba81','#f0aa7e','#ff8159','#d4c3a5','#eea778','#ff9569'];
 document.body.append($('playerArea'));
-const header=document.querySelector('.header'),cut=document.querySelector('.record-cut'),sound=$('sound');
-let index=-1,ctx,master,noise,k=0,on=false,lastScratch=-1000,pending=null,raf=0,lastY=scrollY,lastTime=performance.now(),scrollSpeed=0;
-try{on=localStorage.getItem('ek-chime')==='on'}catch{}
-function label(){
- const enabled=on&&ctx&&ctx.state==='running';
- sound.textContent=on?(enabled?'♫ On':'♫ Enable'):'♫ Off';
- sound.setAttribute('aria-pressed',String(!!enabled));
- sound.title=enabled?'Click to mute musical and scratch sounds':'Click to enable musical and scratch sounds';
- if(master&&ctx)master.gain.setTargetAtTime(on?1:0,ctx.currentTime,.008);
-}
+const header=document.querySelector('.header');
+let index=-1,ctx,master,noise,k=0,lastScratch=-1000,pending=null,raf=0,lastY=scrollY,lastTime=performance.now(),scrollSpeed=0;
+// Site effects are always enabled; browser autoplay rules require a trusted gesture.
 function unlock(){
- if(!on)return;
  try{
  const Audio=window.AudioContext||window.webkitAudioContext;
  if(!Audio)return;
- if(!ctx){ctx=new Audio();master=ctx.createGain();master.gain.value=1;master.connect(ctx.destination);ctx.addEventListener('statechange',label)}
- if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+ if(!ctx){ctx=new Audio();master=ctx.createGain();master.gain.value=.72;master.connect(ctx.destination)}
+ if(ctx.state==='suspended'||ctx.state==='interrupted')ctx.resume().catch(()=>{});
  }catch{}
 }
-document.addEventListener('pointerdown',e=>{if(!e.target.closest('#sound'))unlock()},{passive:true});
-document.addEventListener('keydown',unlock,{passive:true});
-sound.onclick=()=>{if(on&&(!ctx||ctx.state!=='running')){unlock();return;}on=!on;label();try{localStorage.setItem('ek-chime',on?'on':'off')}catch{};if(on)unlock()};
-label();
+for(const type of ['pointerdown','pointerup','touchend','keydown']){
+ document.addEventListener(type,e=>{if(e.isTrusted)unlock()},{passive:true});
+}
 function tone(){
- if(!on)return;
- unlock();
  if(!ctx||ctx.state!=='running')return;
  try{
  const f=[523.25,659.25,783.99,880,783.99,659.25,587.33,523.25][k++%8],t=ctx.currentTime;
@@ -80,7 +69,7 @@ function tone(){
 }
 function scratch(speed=0,dir=1){
  const now=performance.now();
- if(!on||!ctx||ctx.state!=='running'||now-lastScratch<290)return;
+ if(!ctx||ctx.state!=='running'||now-lastScratch<290)return;
  lastScratch=now;
  try{
  const fast=speed>2.0,t=ctx.currentTime,d=fast?.23:.34;
@@ -107,21 +96,12 @@ function scratch(speed=0,dir=1){
  groove.connect(grooveGain).connect(master);groove.start(t);groove.stop(t+d+.008);
  }catch{}
 }
-// V4 vinyl controls. Rotation is visual only; audio playback is still user-controlled.
-const record=$('heroVinyl'),spinButton=$('recordSpin'),scratchButton=$('recordScratch');
-let spinning=!reduced.matches,drag=null,releaseTimer;
-function syncRecord(){
- const playing=spinning&&!reduced.matches;
- record.classList.toggle('is-paused',!playing);
- spinButton.disabled=reduced.matches;
- spinButton.textContent=reduced.matches?'Reduced motion':playing?'Pause rotation':'Resume rotation';
- spinButton.setAttribute('aria-pressed',String(playing));
-}
-function recordMotionChanged(){spinning=!reduced.matches;drag=null;resetScratch();syncRecord();}
+// Continuous vinyl animation; scratching adds an angular offset, not a pause.
+const record=$('heroVinyl'),scratchButton=$('recordScratch');
+let drag=null,releaseTimer;
+function recordMotionChanged(){drag=null;resetScratch();}
 if(reduced.addEventListener)reduced.addEventListener('change',recordMotionChanged);
 else if(reduced.addListener)reduced.addListener(recordMotionChanged);
-syncRecord();
-spinButton.addEventListener('click',()=>{spinning=!spinning;syncRecord()});
 function resetScratch(){
  clearTimeout(releaseTimer);
  record.classList.remove('is-scratching');
@@ -157,18 +137,42 @@ function endDrag(e){
  drag=null;resetScratch();
 }
 for(const type of ['pointerup','pointercancel','lostpointercapture'])record.addEventListener(type,endDrag);
-function visualCut(dir,speed){
- if(reduced.matches)return;
- cut.style.setProperty('--cut-time',speed>2?'340ms':'520ms');
- cut.style.setProperty('--cut-from',dir>0?'15%':'-15%');
- cut.classList.remove('is-cut');void cut.offsetWidth;cut.classList.add('is-cut');
+// Scroll-linked motion. Measure stationary sections, animate only their children.
+const scenes=pages.slice(1);
+function paintScenes(){
+ const h=innerHeight;
+ const frames=scenes.map(section=>{
+  if(reduced.matches||section.contains(document.activeElement))return 0;
+  const {top,bottom}=section.getBoundingClientRect();
+  const entering=Math.max(0,(top-h*.55)/(h*.45));
+  const leaving=Math.max(0,(h*.28-bottom)/(h*.28));
+  const x=Math.min(1,Math.max(entering,leaving));
+  return x*x*(3-2*x);
+ });
+ scenes.forEach((section,i)=>{
+  const value=frames[i].toFixed(3);
+  if(section.style.getPropertyValue('--distance')!==value)
+   section.style.setProperty('--distance',value);
+ });
+}
+for(const event of ['focusin','focusout','load','pageshow'])addEventListener(event,schedule);
+if(reduced.addEventListener)reduced.addEventListener('change',schedule);
+if(window.ResizeObserver){
+ const sizes=new ResizeObserver(schedule);
+ scenes.forEach(section=>sizes.observe(section));
+}
+function centerActive(link){
+ if(nav.scrollWidth<=nav.clientWidth+1)return;
+ const delta=link.getBoundingClientRect().left-nav.getBoundingClientRect().left+(link.clientWidth-nav.clientWidth)/2;
+ nav.scrollTo({left:nav.scrollLeft+delta,behavior:reduced.matches?'auto':'smooth'});
 }
 function chapter(i,{write=true,fx=true,speed=scrollSpeed}={}){
  if(i===index||i<0||i>=pages.length)return;
  const previous=index,dir=i>previous?1:-1;
  index=i;
- pages.forEach((p,j)=>{p.classList.toggle('is-current',j===i);p.classList.remove('chapter-arrival');links[j].classList.toggle('active',j===i);if(j===i)links[j].setAttribute('aria-current','page');else links[j].removeAttribute('aria-current')});
- if(fx&&previous!==-1){visualCut(dir,speed);scratch(speed,dir);pages[i].classList.add('chapter-arrival')}
+ pages.forEach((p,j)=>{p.classList.toggle('is-current',j===i);links[j].classList.toggle('active',j===i);if(j===i)links[j].setAttribute('aria-current','location');else links[j].removeAttribute('aria-current')});
+ if(fx&&previous!==-1)scratch(speed,dir);
+ centerActive(links[i]);
  document.title='EMJEEகோ — '+links[i].textContent;
  root.style.setProperty('--accent',colors[i]);root.style.setProperty('--angle',(i*41)+'deg');
  for(const [id,n,arrow] of [['previous',(i+8)%9,'← '],['next',(i+1)%9,'']]){
@@ -178,15 +182,21 @@ function chapter(i,{write=true,fx=true,speed=scrollSpeed}={}){
  if(write&&location.hash!==links[i].hash)history.replaceState(null,'',links[i].hash);
  window.dispatchEvent(new CustomEvent('ek:chapterchange',{detail:{id:pages[i].id,index:i}}));
 }
-function sizeHeader(){root.style.setProperty('--header-height',header.offsetHeight+'px')}
-function topOf(i){return Math.max(0,pages[i].getBoundingClientRect().top+scrollY-header.offsetHeight)}
+let headerSpace=84;
+function sizeHeader(){
+ const top=parseFloat(getComputedStyle(header).top)||0;
+ headerSpace=header.offsetHeight+top+12;
+ root.style.setProperty('--header-height',headerSpace+'px');
+}
+function topOf(i){return Math.max(0,Math.min(root.scrollHeight-innerHeight,pages[i].getBoundingClientRect().top+scrollY-headerSpace))}
 function activeAt(){
- const marker=header.offsetHeight+(innerHeight-header.offsetHeight)*.42;
+ const marker=headerSpace+(innerHeight-headerSpace)*.32;
  let candidate=0;
  for(let i=0;i<pages.length;i++)if(pages[i].getBoundingClientRect().top<=marker)candidate=i;
  return candidate;
 }
 function progress(){
+ paintScenes();
  root.style.setProperty('--progress',Math.min(1,Math.max(0,scrollY/Math.max(1,root.scrollHeight-innerHeight))));
 }
 function update(){
@@ -200,76 +210,53 @@ function update(){
  }
  chapter(activeAt());
 }
-function schedule(){if(!raf)raf=setTimeout(update,16)}
+function schedule(){if(!raf)raf=requestAnimationFrame(update)}
 function go(i,{push=false,fx=true,speed=0}={}){
  if(i<0||i>=pages.length)return;
  if(push&&location.hash!==links[i].hash)history.pushState(null,'',links[i].hash);
  chapter(i,{write:!push,fx,speed});
  const target=topOf(i);
- pending={i,until:performance.now()+1200};
+ pending={i,until:performance.now()+1800};
  scrollTo({top:target,behavior:reduced.matches?'auto':'smooth'});
  schedule();
- setTimeout(schedule,1250);
+ setTimeout(schedule,1850);
 }
 function hashIndex(){const i=pages.findIndex(p=>'#'+p.id===location.hash);return i<0?0:i}
 sizeHeader();pages.forEach(p=>p.hidden=false);
 const initial=hashIndex();chapter(initial,{write:false,fx:false});
-if(initial!==0){scrollTo(0,topOf(initial));pending={i:initial,until:performance.now()+1100};}
+if(initial!==0){scrollTo({top:topOf(initial),behavior:'instant'});pending={i:initial,until:performance.now()+1100};setTimeout(schedule,1150);}
 progress();
 addEventListener('scroll',schedule,{passive:true});
-// Reconcile scroll position when a browser coalesces scroll events.
-setInterval(()=>{if(Math.abs(scrollY-lastY)>1||(pending&&performance.now()>pending.until))schedule()},100);
-addEventListener('resize',()=>{sizeHeader();schedule()},{passive:true});
-if(document.fonts)document.fonts.ready.then(()=>{sizeHeader();if(initial!==0&&index===initial&&pending)scrollTo(0,topOf(initial));schedule()});
+// Manual scrolling cancels a pending menu scroll without consuming the gesture.
+function clearPending(){if(pending){pending=null;schedule()}}
+addEventListener('wheel',clearPending,{passive:true});
+addEventListener('touchstart',clearPending,{passive:true});
+addEventListener('pointerdown',e=>{if(!e.target.closest('a,button,nav,dialog'))clearPending()},{passive:true});
+addEventListener('resize',()=>{sizeHeader();if(index>=0)centerActive(links[index]);schedule()},{passive:true});
+if(document.fonts)document.fonts.ready.then(()=>{sizeHeader();if(initial!==0&&index===initial&&pending)scrollTo({top:topOf(initial),behavior:'instant'});schedule()});
 addEventListener('popstate',()=>go(hashIndex()));
 addEventListener('hashchange',()=>{if(hashIndex()!==index)go(hashIndex())});
 $('lead').onclick=e=>{e.preventDefault();openPlayer(D.releases[0])};
 document.addEventListener('click',e=>{
  const a=e.target.closest('a[href^="#"]');
- if(!a||a.id==='lead'||a.classList.contains('skip')||e.metaKey||e.ctrlKey)return;
+ if(!a||a.id==='lead'||a.classList.contains('skip')||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;
  const i=pages.findIndex(p=>'#'+p.id===a.hash);
  if(i<0)return;
  e.preventDefault();go(i,{push:true});
 });
-// Wheel/trackpad at a chapter boundary moves straight into the next chapter.
-// Longer chapters retain native scrolling so every card and form remains reachable.
-let gesture=0,gestureTime=0,lockUntil=0;
-addEventListener('wheel',e=>{
- if(reduced.matches||e.ctrlKey||e.shiftKey||e.target.closest('textarea,input,select,dialog,.year-roller,iframe')||$('modal').open||nav.classList.contains('open'))return;
- if(Math.abs(e.deltaX)>Math.abs(e.deltaY)||!e.deltaY)return;
- const now=performance.now(),delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1),dir=Math.sign(delta);
- if(now<lockUntil){if(e.cancelable)e.preventDefault();return;}
- const i=activeAt(),p=pages[i],r=p.getBoundingClientRect(),hh=header.offsetHeight;
- const boundary=dir>0?r.bottom<=innerHeight+12:r.top>=hh-12;
- if(!boundary||i+dir<0||i+dir>=pages.length){gesture=0;pending=null;return;}
- if(now-gestureTime>180||Math.sign(gesture)!==dir)gesture=0;
- gesture+=delta;gestureTime=now;
- if(e.cancelable)e.preventDefault();
- if(Math.abs(gesture)>=36){
- gesture=0;lockUntil=now+650;
- go(i+dir,{speed:Math.min(5,Math.abs(delta)/32)});
- }
-},{passive:false});
-let touch;
-addEventListener('touchstart',e=>{touch=e.touches[0];pending=null},{passive:true});
-addEventListener('touchend',e=>{
- if(reduced.matches||!touch||e.target.closest('form,.year-roller,dialog,nav,.turntable,.record-controls')){touch=null;return;}
- const dx=touch.clientX-e.changedTouches[0].clientX,dy=touch.clientY-e.changedTouches[0].clientY;
- if(Math.abs(dx)>75&&Math.abs(dx)>Math.abs(dy)*2&&pages[index+Math.sign(dx)])go(index+Math.sign(dx),{speed:Math.abs(dx)/100});
- touch=null;
-},{passive:true});
+// Native wheel, trackpad and touch scrolling: no forced chapter jumps.
 addEventListener('keydown',e=>{
- if(e.key==='Escape'){nav.classList.remove('open');menu.setAttribute('aria-expanded','false')}
- if(e.target.closest('input,textarea,button,dialog,iframe')||e.altKey||e.metaKey||e.ctrlKey)return;
+ if(e.target.closest('a,input,textarea,button,dialog,iframe,select,[contenteditable]')||e.altKey||e.metaKey||e.ctrlKey)return;
  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(index+(e.key==='ArrowRight'?1:-1),{push:true})}
+ else if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(e.key))clearPending();
 });
 document.addEventListener('click',e=>{
  if(!e.isTrusted||!e.target.closest('a,button,summary'))return;
- if(!e.target.closest('a[href^="#"]:not(#lead)')&&!e.target.closest('#sound,#recordScratch,#recordSpin'))tone();
+ if(!e.target.closest('a[href^="#"]:not(#lead)')&&!e.target.closest('#recordScratch'))tone();
  if(reduced.matches||!e.target.animate)return;
  const box=e.target.getBoundingClientRect();
- for(let j=0;j<10;j++){
- const n=el('span','', ['♪','✦','♫','✧'][j%4]),a=j*Math.PI/5,d=42+j*6;
+ for(let j=0;j<4;j++){
+ const n=el('span','', ['♪','✦','♫','✧'][j%4]),a=j*Math.PI/2,d=32+j*8;
  n.style.left=(e.detail?e.clientX:box.left+box.width/2)+'px';
  n.style.top=(e.detail?e.clientY:box.top+10)+'px';
  $('spark').append(n);
